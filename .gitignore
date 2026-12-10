@@ -1,0 +1,6 @@
+__pycache__/
+*.egg-info/
+.pytest_cache/
+kb/threats.db
+findings/run.log
+.venv/
