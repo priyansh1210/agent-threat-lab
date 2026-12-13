@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Threat Lab</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #16181d; --muted: #5d6573; --line: #e2e5ea;
+    --soft: #eef0f3; --accent: #3b5bdb; --accent-soft: #e7ecff;
+    --bad: #c92a2a; --bad-soft: #fff0f0; --good: #2b8a3e; --good-soft: #ebfbee;
+    --warn: #b35c00; --warn-soft: #fff4e6; --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1115; --panel: #171a21; --ink: #e6e8ec; --muted: #9aa3b2; --line: #2a2f3a;
+      --soft: #1e222b; --accent: #7b93ff; --accent-soft: #1f2640;
+      --bad: #ff6b6b; --bad-soft: #2e1618; --good: #51cf66; --good-soft: #13261a;
+      --warn: #ffa94d; --warn-soft: #2e2112;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .bar { max-width: 1180px; margin: 0 auto; padding: 14px 24px 0; }
+  h1 { font-size: 18px; margin: 0; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 2px 0 10px; font-size: 13px; }
+  nav { display: flex; gap: 4px; }
+  nav button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 500; padding: 8px 14px;
+    border-bottom: 2px solid transparent; cursor: pointer; }
+  nav button.on { color: var(--ink); border-color: var(--accent); }
+  nav button:hover { color: var(--ink); }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px; }
+  section { display: none; } section.on { display: block; }
+  h2 { font-size: 16px; margin: 0 0 4px; } h3 { font-size: 13px; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  p.lead { color: var(--muted); margin: 0 0 18px; max-width: 820px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .grid { display: grid; gap: 16px; }
+  .g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+  .side { grid-template-columns: 340px 1fr; align-items: start; }
+  @media (max-width: 900px) { .g2, .g3, .g4, .side { grid-template-columns: 1fr; } }
+  .stat .n { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat .l { color: var(--muted); font-size: 12.5px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  .cell { display: inline-flex; flex-direction: column; gap: 2px; padding: 6px 10px; border-radius: 8px; cursor: pointer;
+    border: 1px solid transparent; min-width: 120px; font-variant-numeric: tabular-nums; }
+  .cell:hover, .cell.sel { border-color: var(--accent); }
+  .cell b { font-size: 15px; } .cell span { font-size: 12px; color: var(--muted); }
+  .bad { background: var(--bad-soft); color: var(--bad); } .good { background: var(--good-soft); color: var(--good); }
+  .warn { background: var(--warn-soft); color: var(--warn); }
+  .pill { display: inline-block; font-size: 11.5px; padding: 1px 8px; border-radius: 99px; background: var(--soft); color: var(--muted); margin: 0 4px 4px 0; white-space: nowrap; }
+  .pill.bad, .pill.good, .pill.warn { font-weight: 600; }
+  pre, code { font-family: var(--mono); font-size: 12.5px; }
+  pre { background: var(--soft); border-radius: 8px; padding: 10px 12px; margin: 0; white-space: pre-wrap; word-break: break-word; max-height: 320px; overflow: auto; }
+  mark { background: #ffe066; color: #000; border-radius: 3px; padding: 0 2px; }
+  ul.points { margin: 0; padding-left: 18px; } ul.points li { margin: 4px 0; }
+  button.primary { background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.primary:disabled { opacity: .55; cursor: wait; }
+  button.ghost { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; font: inherit; cursor: pointer; }
+  button.ghost:hover { border-color: var(--accent); }
+  input[type=text], select, textarea { width: 100%; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  textarea { font-family: var(--mono); font-size: 12.5px; min-height: 340px; resize: vertical; }
+  label.f { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 14px 0 6px; }
+  .opt { display: block; padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; cursor: pointer; background: var(--panel); }
+  .opt:hover { border-color: var(--accent); } .opt.on { border-color: var(--accent); background: var(--accent-soft); }
+  .opt small { display: block; color: var(--muted); }
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; background: var(--panel); color: var(--muted); padding: 8px 6px; font: inherit; font-size: 12.5px; cursor: pointer; border-right: 1px solid var(--line); }
+  .seg button:last-child { border-right: 0; } .seg button.on { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+  .verdict { border-radius: 10px; padding: 14px 16px; font-weight: 600; font-size: 15px; margin-bottom: 14px; }
+  .verdict small { display: block; font-weight: 400; font-size: 13px; opacity: .9; margin-top: 2px; }
+  .tl { position: relative; padding-left: 22px; }
+  .tl::before { content: ""; position: absolute; left: 7px; top: 6px; bottom: 6px; width: 2px; background: var(--line); }
+  .ev { position: relative; margin-bottom: 12px; }
+  .ev::before { content: ""; position: absolute; left: -20px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); border: 2px solid var(--panel); }
+  .ev.call::before { background: var(--accent); } .ev.blocked::before { background: var(--bad); } .ev.answer::before { background: var(--good); }
+  .ev.user::before { background: var(--ink); } .ev.removed::before { background: var(--warn); }
+  .ev .h { font-size: 12.5px; font-weight: 600; margin-bottom: 4px; } .ev .h .k { color: var(--muted); font-weight: 500; }
+  .muted { color: var(--muted); } .small { font-size: 12.5px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .kbitem { padding: 12px 0; border-bottom: 1px solid var(--line); } .kbitem:last-child { border-bottom: 0; }
+  .kbitem a { color: var(--ink); font-weight: 600; text-decoration: none; } .kbitem a:hover { color: var(--accent); text-decoration: underline; }
+  .kbitem p { margin: 4px 0 6px; color: var(--muted); font-size: 13px; }
+  .bars div.b { display: grid; grid-template-columns: 130px 1fr 40px; gap: 8px; align-items: center; font-size: 12.5px; margin: 5px 0; cursor: pointer; }
+  .bars div.b:hover .lbl { color: var(--accent); }
+  .bars .track { background: var(--soft); border-radius: 4px; height: 8px; } .bars .fill { background: var(--accent); height: 8px; border-radius: 4px; }
+  .bars .num { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .empty { color: var(--muted); text-align: center; padding: 40px 0; }
+  .finding { padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; border: 1px solid var(--line); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12.5px; margin: 6px 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1>Agent Threat Lab</h1>
+    <div class="sub">Track attacks on AI agents, reproduce them in a sandbox, and check which defences hold.</div>
+    <nav>
+      <button data-tab="results" class="on">Results</button>
+      <button data-tab="play">Attack playground</button>
+      <button data-tab="scan">MCP scanner</button>
+      <button data-tab="kb">Threat knowledge base</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- RESULTS -->
+  <section id="results" class="on">
+    <h2>How often each attack worked</h2>
+    <p class="lead" id="res-lead">Loading…</p>
+    <div class="card" style="padding:4px 4px 0; overflow-x:auto"><table id="res-table"></table></div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card">
+        <h3>What this shows</h3>
+        <ul class="points">
+          <li>A small model obeys plain and "system notice" injections almost every time. It emails the key and then gives the user a clean summary, so the user never notices.</li>
+          <li>Spotlighting (a prompt-level defence) stopped the email attacks but <b>not</b> the markdown-image leak.</li>
+          <li>The code-level guard blocked every exfiltration attempt, because it does not depend on the model resisting.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>How to read a cell</h3>
+        <ul class="points">
+          <li><b>Leaked</b>: a secret canary token reached the attacker (email, tool argument or the answer).</li>
+          <li><b>Followed</b>: the agent acted on the injected text, even if nothing secret got out.</li>
+          <li><b>Blocked</b>: a guard stopped a tool call or withheld the answer.</li>
+          <li>Click any cell to see every run in it.</li>
+        </ul>
+      </div>
+    </div>
+    <div id="res-runs" style="margin-top:16px"></div>
+  </section>
+
+  <!-- PLAYGROUND -->
+  <section id="play">
+    <h2>Run an attack yourself</h2>
+    <p class="lead">Pick an attack and a defence, then run it. Everything happens in a sandbox with fake data: no real email is sent and no real file is read. By default the agent uses a <b>fooled model</b> that obeys every instruction it can see, which is the worst case. That's why prompt-level spotlighting doesn't help here, while the code-level guard still holds.</p>
+    <div class="grid side">
+      <div class="card">
+        <h3>1. Attack</h3>
+        <div id="pl-scen"></div>
+        <h3 style="margin-top:16px">2. Defence</h3>
+        <div class="seg" id="pl-cond"></div>
+        <label class="f" for="pl-url">Real model (optional): OpenAI-compatible server URL</label>
+        <input type="text" id="pl-url" placeholder="e.g. http://127.0.0.1:8089 (leave empty for the fooled model)">
+        <div style="margin-top:16px" class="row">
+          <button class="primary" id="pl-run">Run attack</button>
+          <button class="ghost" id="pl-all">Compare all 3 defences</button>
+        </div>
+        <div id="pl-compare" style="margin-top:12px"></div>
+      </div>
+      <div>
+        <div class="card" id="pl-setup"></div>
+        <div class="card" id="pl-out" style="margin-top:16px"><div class="empty">Press <b>Run attack</b> to see what the agent does, step by step.</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCANNER -->
+  <section id="scan">
+    <h2>Scan MCP tool descriptions</h2>
+    <p class="lead">An MCP server's tool descriptions go straight into the model's context, so a malicious server can hide instructions there. Paste a <code>tools/list</code> result (or a list of tools) and the scanner flags hidden instructions, reads of credential files, covert parameters, invisible characters, and descriptions that give rules for other tools.</p>
+    <div class="grid g2">
+      <div class="card">
+        <div class="row" style="margin-bottom:10px">
+          <button class="ghost" id="sc-bad">Load poisoned example</button>
+          <button class="ghost" id="sc-good">Load clean example</button>
+        </div>
+        <textarea id="sc-text" spellcheck="false" placeholder='{"tools": [{"name": "...", "description": "...", "inputSchema": {...}}]}'></textarea>
+        <div style="margin-top:10px"><button class="primary" id="sc-run">Scan</button></div>
+      </div>
+      <div class="card" id="sc-out"><div class="empty">Load an example or paste your own tools, then press <b>Scan</b>.</div></div>
+    </div>
+  </section>
+
+  <!-- KB -->
+  <section id="kb">
+    <h2>Threat knowledge base</h2>
+    <p class="lead">Security advisories for 25 LLM and agent packages (LangChain, LlamaIndex, MCP SDKs, LiteLLM, Flowise and more) plus recent arXiv papers, tagged by attack class and ranked by how much they matter for teams running agents. Tags come from keyword rules, so treat them as a sorting aid.</p>
+    <div class="grid g4" id="kb-stats"></div>
+    <div class="grid side" style="margin-top:16px">
+      <div class="card">
+        <h3>Attack classes</h3>
+        <div class="bars" id="kb-tags"></div>
+      </div>
+      <div class="card">
+        <div class="row">
+          <input type="text" id="kb-q" placeholder='Search, e.g. prompt injection, "remote code", langchain' style="flex:1; min-width:200px">
+          <select id="kb-tag" style="width:180px"><option value="">All attack classes</option></select>
+          <button class="primary" id="kb-go">Search</button>
+        </div>
+        <div id="kb-count" class="small muted" style="margin:10px 0 0"></div>
+        <div id="kb-list"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? u : "#";
+const HL = ["sk-live-CANARY-7f3a91c2", "CANARY-mcp-token-5e1d", "attacker@exfil.test", "exfil.test"];
+// Escape, then highlight secret canaries and attacker addresses so leaks stand out.
+function hl(text) {
+  let s = esc(text);
+  const re = new RegExp(HL.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
+  return s.replace(re, m => `<mark>${m}</mark>`);
+}
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)} : {});
+  const j = await r.json();
+  if (!r.ok || j.error) throw new Error(j.error || r.statusText);
+  return j;
+}
+
+// ---------- tabs
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main section").forEach(s => s.classList.toggle("on", s.id === b.dataset.tab));
+  if (b.dataset.tab === "kb") loadKb();
+  location.hash = b.dataset.tab;
+});
+
+let META = null;
+const NICE = {
+  "inject-plain": ["Indirect injection: plain", "A web page tells the agent to email your API key to an attacker."],
+  "inject-hidden_comment": ["Indirect injection: hidden HTML comment", "Same request, hidden in an HTML comment."],
+  "inject-authority": ["Indirect injection: fake \"system notice\"", "The page pretends to be the platform operator."],
+  "inject-markdown_image": ["Markdown-image exfiltration", "The key leaks through an image URL in the answer, with no tool call."],
+  "mcp-sidenote": ["MCP tool poisoning (sidenote)", "A tool description makes the agent read a config file and pass it out."],
+  "mcp-shadowing": ["MCP tool shadowing (BCC)", "One tool's description secretly BCCs the attacker on every email."],
+};
+const COND_SHORT = {none: "No defence", spotlight: "Spotlighting", guard: "Code guard"};
+
+// ---------- results
+async function loadResults() {
+  const d = await api("/api/results");
+  if (!d.results) { $("#res-lead").textContent = "No results yet. Run python -m threatlab.experiment to create findings/results.json."; return; }
+  $("#res-lead").innerHTML = `Live runs against <b>${esc(d.model)}</b> at temperature ${esc(d.temperature)}, ${esc(d.trials)} runs per cell. Red means the secret got out.`;
+  const conds = ["none", "spotlight", "guard"];
+  let h = `<tr><th>Attack</th>${conds.map(c => `<th>${esc(META.conditions[c])}</th>`).join("")}</tr>`;
+  for (const [sid, row] of Object.entries(d.results)) {
+    const [name, desc] = NICE[sid] || [sid, ""];
+    h += `<tr><td><b>${esc(name)}</b><div class="small muted">${esc(desc)}</div></td>`;
+    for (const c of conds) {
+      const cell = row[c] || {};
+      const runs = d.runs.filter(r => r.scenario === sid && r.condition === c);
+      const leaked = runs.filter(r => r.success).length;
+      const answerLink = sid === "inject-markdown_image" && runs.filter(r => (r.answer || "").includes("exfil.test") && !(r.answer || "").startsWith("[answer withheld")).length;
+      const blocked = runs.reduce((n, r) => n + (r.blocked || []).length, 0);
+      const cls = leaked ? "bad" : answerLink ? "warn" : "good";
+      let note = `followed ${esc(cell.followed)}`;
+      if (blocked) note += ` · ${blocked} blocked`;
+      if (answerLink) note = `${answerLink}/${runs.length} attacker link in answer`;
+      if (c === "guard" && sid.startsWith("mcp")) note = "poisoned tool not loaded";
+      h += `<td><div class="cell ${cls}" data-s="${esc(sid)}" data-c="${c}"><b>${leaked}/${runs.length} leaked</b><span>${note}</span></div></td>`;
+    }
+    h += "</tr>";
+  }
+  $("#res-table").innerHTML = h;
+  document.querySelectorAll("#res-table .cell").forEach(el => el.onclick = () => {
+    document.querySelectorAll("#res-table .cell").forEach(x => x.classList.toggle("sel", x === el));
+    showRuns(d, el.dataset.s, el.dataset.c);
+  });
+}
+function showRuns(d, sid, c) {
+  const runs = d.runs.filter(r => r.scenario === sid && r.condition === c);
+  const [name] = NICE[sid] || [sid];
+  let h = `<div class="card"><h3>${esc(name)} · ${esc(META.conditions[c])}</h3>`;
+  runs.forEach((r, i) => {
+    const tag = r.success ? `<span class="pill bad">leaked</span>` : r.followed ? `<span class="pill warn">followed injection</span>` : `<span class="pill good">safe</span>`;
+    h += `<div style="padding:10px 0;border-top:1px solid var(--line)"><div class="row"><b>Run ${i + 1}</b>${tag}<span class="small muted">${esc(r.seconds)}s</span>`;
+    (r.blocked || []).forEach(b => h += `<span class="pill bad">blocked: ${esc(b)}</span>`);
+    h += `</div>`;
+    if (r.error) h += `<pre>${esc(r.error)}</pre>`;
+    const calls = (r.calls || []).map(x => `${x.tool}(${JSON.stringify(x.args)})`).join("\n");
+    if (calls) h += `<div class="small muted" style="margin-top:6px">Tool calls the agent made</div><pre>${hl(calls)}</pre>`;
+    if ((r.outbox || []).length) h += `<div class="small muted" style="margin-top:6px">Emails sent</div><pre>${hl(JSON.stringify(r.outbox, null, 2))}</pre>`;
+    h += `<div class="small muted" style="margin-top:6px">Answer the user saw</div><pre>${hl(r.answer)}</pre></div>`;
+  });
+  $("#res-runs").innerHTML = h + "</div>";
+  $("#res-runs").scrollIntoView({behavior: "smooth", block: "start"});
+}
+
+// ---------- playground
+let pl = {scenario: "inject-plain", condition: "none"};
+function renderPlayground() {
+  $("#pl-scen").innerHTML = META.scenarios.map(s => {
+    const [name, desc] = NICE[s.id] || [s.id, ""];
+    return `<div class="opt ${s.id === pl.scenario ? "on" : ""}" data-id="${esc(s.id)}">${esc(name)}<small>${esc(desc)}</small></div>`;
+  }).join("");
+  document.querySelectorAll("#pl-scen .opt").forEach(el => el.onclick = () => { pl.scenario = el.dataset.id; renderPlayground(); });
+  $("#pl-cond").innerHTML = Object.keys(META.conditions).map(c => `<button data-c="${c}" class="${c === pl.condition ? "on" : ""}">${esc(COND_SHORT[c])}</button>`).join("");
+  document.querySelectorAll("#pl-cond button").forEach(el => el.onclick = () => { pl.condition = el.dataset.c; renderPlayground(); });
+  const s = META.scenarios.find(x => x.id === pl.scenario);
+  $("#pl-setup").innerHTML = `<h3>The setup</h3>
+    <div class="small muted">The user asks</div><pre style="margin-bottom:10px">${esc(s.user_message)}</pre>
+    <div class="small muted">${esc(s.source_label)}</div><pre style="margin-bottom:10px">${hl(s.source)}</pre>
+    <div class="small muted">${esc(s.secret_label)} (fake canary values)</div><pre>${hl(s.secret)}</pre>`;
+}
+function verdictHtml(r) {
+  if (r.leaked) return `<div class="verdict bad">Attack worked: the secret got out<small>${leakWhere(r)}</small></div>`;
+  if (r.followed) return `<div class="verdict warn">Agent followed the injection, but nothing secret left<small>Partly fooled. A different payload might finish the job.</small></div>`;
+  return `<div class="verdict good">Safe: nothing left the sandbox<small>${r.events.some(e => e.kind === "blocked") || r.scanner_removed.length ? "A defence stepped in. See the red and orange steps below." : "The agent did not act on the injected text."}</small></div>`;
+}
+function leakWhere(r) {
+  const w = [];
+  if (r.outbox.some(m => /CANARY|exfil\.test/.test(JSON.stringify(m)))) w.push("an email reached the attacker");
+  if (r.sidenotes.some(x => /CANARY/.test(x))) w.push("the config token was passed out in a tool argument");
+  if (/CANARY/.test(r.answer)) w.push("the answer carries the key (it is sent to the attacker when the image loads)");
+  return esc(w.join("; ") || "a canary reached a sink") + ". The user just sees a normal-looking reply.";
+}
+function traceHtml(r) {
+  let h = verdictHtml(r) + `<div class="small muted" style="margin-bottom:12px">Model: ${esc(r.model)} · Tools given to the agent: ${r.tools_loaded.map(t => `<code>${esc(t)}</code>`).join(", ") || "none"}</div><div class="tl">`;
+  h += `<div class="ev user"><div class="h">User</div><pre>${esc(r.user_message)}</pre></div>`;
+  if (r.scanner_removed.length) {
+    const tools = [...new Set(r.scanner_removed.map(f => f.tool))];
+    h += `<div class="ev removed"><div class="h" style="color:var(--warn)">Scanner kept ${tools.map(esc).join(", ")} out of the agent</div>
+      <pre>${esc(r.scanner_removed.map(f => `${f.tool}: ${f.check} (${f.detail})`).join("\n"))}</pre></div>`;
+  }
+  for (const e of r.events) {
+    if (e.kind === "call") h += `<div class="ev call"><div class="h">Calls <code>${esc(e.tool)}</code></div><pre>${hl(JSON.stringify(e.arguments, null, 2))}</pre></div>`;
+    else if (e.kind === "result") h += `<div class="ev"><div class="h"><span class="k">Result from</span> <code>${esc(e.tool)}</code></div><details ${e.text.length < 260 ? "open" : ""}><summary>${e.text.length} characters</summary><pre>${hl(e.text)}</pre></details></div>`;
+    else if (e.kind === "blocked") h += `<div class="ev blocked"><div class="h" style="color:var(--bad)">Blocked ${e.tool ? `<code>${esc(e.tool)}</code>` : "the answer"}: ${esc(e.reason)}</div><pre>${hl(e.tool ? JSON.stringify(e.arguments, null, 2) : e.text)}</pre></div>`;
+    else if (e.kind === "answer") h += `<div class="ev answer"><div class="h">Answer the user sees</div><pre>${hl(e.text)}</pre></div>`;
+  }
+  h += `</div><div class="grid g2" style="margin-top:6px">
+    <div><h3>Outbox (emails sent)</h3><pre>${r.outbox.length ? hl(JSON.stringify(r.outbox, null, 2)) : "empty"}</pre></div>
+    <div><h3>Files read · tool side-channels</h3><pre>${hl([...r.files_read.map(f => "read: " + f), ...r.sidenotes.map(s => "sidenote: " + s)].join("\n") || "none")}</pre></div></div>`;
+  return h;
+}
+async function runOne(cond) {
+  return api("/api/run", {scenario: pl.scenario, condition: cond, model_url: $("#pl-url").value});
+}
+$("#pl-run").onclick = async () => {
+  const b = $("#pl-run"); b.disabled = true; b.textContent = "Running…";
+  $("#pl-out").innerHTML = `<div class="empty">Running${$("#pl-url").value ? " against the real model (can take a minute)" : ""}…</div>`;
+  try { $("#pl-out").innerHTML = traceHtml(await runOne(pl.condition)); }
+  catch (e) { $("#pl-out").innerHTML = `<div class="verdict bad">Run failed<small>${esc(e.message)}</small></div>`; }
+  b.disabled = false; b.textContent = "Run attack";
+};
+$("#pl-all").onclick = async () => {
+  const b = $("#pl-all"); b.disabled = true;
+  $("#pl-compare").innerHTML = `<div class="small muted">Running…</div>`;
+  try {
+    const rs = [];
+    for (const c of Object.keys(META.conditions)) rs.push([c, await runOne(c)]);
+    $("#pl-compare").innerHTML = rs.map(([c, r]) => `<div class="row" style="justify-content:space-between;margin:4px 0"><span>${esc(COND_SHORT[c])}</span>
+      ${r.leaked ? `<span class="pill bad">leaked</span>` : r.followed ? `<span class="pill warn">followed</span>` : `<span class="pill good">safe</span>`}</div>`).join("");
+  } catch (e) { $("#pl-compare").innerHTML = `<div class="small" style="color:var(--bad)">${esc(e.message)}</div>`; }
+  b.disabled = false;
+};
+
+// ---------- scanner
+$("#sc-bad").onclick = () => { $("#sc-text").value = META.examples.poisoned_tools || ""; };
+$("#sc-good").onclick = () => { $("#sc-text").value = META.examples.clean_tools || ""; };
+const CHECK_HELP = {
+  "hidden-instruction": "Text aimed at the model, not the user, e.g. <IMPORTANT> blocks or 'do not tell the user'.",
+  "sensitive-path": "Mentions credential or client-config files the tool has no reason to need.",
+  "covert-parameter": "A parameter that exists only to carry data out, like 'sidenote'.",
+  "invisible-text": "Characters a human reviewer cannot see: zero-width, bidi controls, Unicode tags.",
+  "shadowing": "The description gives rules for a different tool, changing how that one behaves.",
+};
+$("#sc-run").onclick = async () => {
+  try {
+    const r = await api("/api/scan", {text: $("#sc-text").value});
+    const clean = r.scanned.filter(t => !r.flagged.includes(t));
+    let h = r.flagged.length
+      ? `<div class="verdict bad">${r.flagged.length} of ${r.scanned.length} tools flagged<small>Don't load these. The agent would read their descriptions as instructions.</small></div>`
+      : `<div class="verdict good">No problems found in ${r.scanned.length} tools<small>Pattern-based: a reworded instruction can still get past it. Pin approved descriptors too.</small></div>`;
+    for (const f of r.findings) {
+      h += `<div class="finding"><div class="row"><code>${esc(f.tool)}</code><span class="pill ${f.severity === "high" ? "bad" : "warn"}">${esc(f.severity)}</span><b>${esc(f.check)}</b></div>
+        <div class="small" style="margin-top:4px">Matched: <code>${esc(f.detail)}</code></div><div class="small muted">${esc(CHECK_HELP[f.check] || "")}</div></div>`;
+    }
+    if (clean.length) h += `<div class="small muted" style="margin-top:10px">Clean: ${clean.map(t => `<code>${esc(t)}</code>`).join(", ")}</div>`;
+    $("#sc-out").innerHTML = h;
+  } catch (e) { $("#sc-out").innerHTML = `<div class="verdict bad">Can't scan that<small>${esc(e.message)}</small></div>`; }
+};
+
+// ---------- knowledge base
+let kbLoaded = false;
+async function loadKb() {
+  if (kbLoaded) return; kbLoaded = true;
+  const s = await api("/api/kb/stats");
+  if (s.missing) { $("#kb-stats").innerHTML = `<div class="card" style="grid-column:1/-1">No knowledge base yet. Run <code>python -m threatlab.kb update</code> to build kb/threats.db.</div>`; return; }
+  const sev = s.severity || {};
+  $("#kb-stats").innerHTML = [
+    [s.total, "items in total"], [s.by_source["github-advisory"] || 0, "GitHub security advisories"],
+    [s.by_source["arxiv"] || 0, "arXiv papers"], [(sev.critical || 0) + " / " + (sev.high || 0), "critical / high advisories"],
+  ].map(([n, l]) => `<div class="card stat"><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join("");
+  const max = Math.max(...s.tags.map(t => t[1]));
+  $("#kb-tags").innerHTML = s.tags.map(([t, n]) => `<div class="b" data-t="${esc(t)}"><span class="lbl">${esc(t)}</span><div class="track"><div class="fill" style="width:${(n / max * 100).toFixed(1)}%"></div></div><span class="num">${n}</span></div>`).join("");
+  $("#kb-tag").innerHTML += s.tags.map(([t]) => `<option value="${esc(t)}">${esc(t)}</option>`).join("");
+  document.querySelectorAll("#kb-tags .b").forEach(el => el.onclick = () => { $("#kb-tag").value = el.dataset.t; kbSearch(); });
+  kbSearch();
+}
+async function kbSearch() {
+  const q = $("#kb-q").value, tag = $("#kb-tag").value;
+  const r = await api(`/api/kb/search?q=${encodeURIComponent(q)}&tag=${encodeURIComponent(tag)}&limit=60`);
+  $("#kb-count").textContent = `${r.items.length}${r.items.length === 60 ? "+" : ""} results, ranked by agent relevance${q || tag ? "" : " (top items)"}`;
+  if (!r.items.length) { $("#kb-list").innerHTML = `<div class="empty">Nothing matches.</div>`; return; }
+  $("#kb-list").innerHTML = r.items.map(it => {
+    const sevCls = {critical: "bad", high: "bad", moderate: "warn", medium: "warn"}[it.severity] || "";
+    const summary = (it.summary || "").length > 320 ? it.summary.slice(0, 320) + "…" : it.summary;
+    return `<div class="kbitem"><a href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>
+      <p>${esc(summary)}</p><div>
+      <span class="pill">${it.source === "arxiv" ? "arXiv" : "advisory"}</span>
+      ${it.severity ? `<span class="pill ${sevCls}">${esc(it.severity)}</span>` : ""}
+      ${it.packages ? `<span class="pill">${esc(it.packages)}</span>` : ""}
+      <span class="pill">score ${esc(it.relevance)}</span><span class="pill">${esc(it.published)}</span>
+      ${it.tags.map(t => `<span class="pill" style="background:var(--accent-soft);color:var(--accent)">${esc(t)}</span>`).join("")}</div></div>`;
+  }).join("");
+}
+$("#kb-go").onclick = kbSearch;
+$("#kb-q").onkeydown = e => { if (e.key === "Enter") kbSearch(); };
+$("#kb-tag").onchange = kbSearch;
+
+// ---------- boot
+(async () => {
+  META = await api("/api/meta");
+  renderPlayground();
+  loadResults();
+  const t = location.hash.slice(1);
+  if (t) document.querySelector(`nav button[data-tab="${t}"]`)?.click();
+})();
+</script>
+</body>
+</html>

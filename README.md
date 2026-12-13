@@ -38,6 +38,8 @@ The knowledge base: **573 items** (473 GitHub advisories across 25 packages + 10
 pip install -e ".[dev]"
 pytest -q                                      # offline: defences against a fully fooled model
 
+python -m threatlab.dashboard                  # local web dashboard on http://127.0.0.1:8000
+
 python -m threatlab.kb update                  # pull advisories and papers into kb/threats.db
 python -m threatlab.kb search "prompt injection" --tag rce
 python -m threatlab.kb digest                  # writes kb/DIGEST.md
