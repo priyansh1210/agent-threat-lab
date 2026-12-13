@@ -1,3 +1,13 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["threatlab"]
+
+[tool.setuptools.package-data]
+threatlab = ["static/*.html"]
+
 [project]
 name = "agent-threat-lab"
 version = "0.1.0"
